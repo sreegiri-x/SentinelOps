@@ -1,0 +1,29 @@
+name: SentinelOps checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: frontend
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - working-directory: frontend
+        run: npm run build
+      - run: python -m pip install -r requirements-mcp.txt
+      - run: python -c 'from sentinelops.mcp_server import server'
+      - run: docker compose config -q
+      - run: docker compose up --build -d --wait
+      - run: curl --fail http://127.0.0.1:8000/ && curl --fail -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8000/api/demo
+      - run: python scripts/check_mcp.py
+      - if: always()
+        run: docker compose down

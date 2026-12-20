@@ -1,0 +1,4 @@
+[
+ {"timestamp":"2025-01-06T09:00:00Z","asset":"lab-db","kind":"security_event","message":"Synthetic integrity check completed","severity":10},
+ {"timestamp":"2025-01-06T09:02:00Z","asset":"lab-db","kind":"security_event","message":"Synthetic file integrity change requiring review","severity":75}
+]

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+frontend/node_modules/
+frontend/dist/
+*.log
+!samples/auth.log
+.DS_Store

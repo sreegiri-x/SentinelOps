@@ -1,0 +1,4 @@
+[
+ {"timestamp":"2025-01-07T10:00:00Z","agent":{"name":"lab-edge"},"rule":{"level":12,"description":"Synthetic high severity configuration change","groups":["syscheck"]},"data":{}},
+ {"timestamp":"2025-01-07T10:02:00Z","agent":{"name":"lab-edge"},"rule":{"level":5,"description":"Synthetic SSH authentication failure","groups":["authentication_failed"]},"data":{"srcip":"203.0.113.9","srcuser":"demo"}}
+]

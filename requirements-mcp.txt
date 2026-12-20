@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional SDK; transitive SDK dependencies not resolved in the sandbox.
+mcp==1.26.0

@@ -1,0 +1,1 @@
+{"score":65,"risk_level":"HIGH","results":[{"name":"SSH Security Audit","status":"FAIL","findings":["Synthetic: password authentication enabled"]},{"name":"Firewall Audit","status":"PASS","findings":["Synthetic: firewall active"]}]}
