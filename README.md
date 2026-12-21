@@ -4,7 +4,7 @@ Local-first security operations intelligence platform for authorized lab data. A
 
 See [verification results and remaining checks](STATUS.md). Use synthetic or authorized data on a single-operator machine. The API has no authentication and must stay on loopback.
 
-## Quick start (Docker, intended one-command path)
+## Quick start (Docker Compose)
 
 Requirements: Docker with Compose v2, network access for initial image/package downloads, a free local port 8000.
 
@@ -12,7 +12,7 @@ Requirements: Docker with Compose v2, network access for initial image/package d
 docker compose up --build
 ```
 
-Visit http://127.0.0.1:8000. Open **Import → Load synthetic demo**. Data persists in a named Docker volume. `docker compose down` stops containers without deleting the volume. Do not publish the port externally. The Compose path has not been executed in the delivery environment.
+Visit http://127.0.0.1:8000. Open **Import → Load synthetic demo**. Data persists in a named Docker volume. `docker compose down` stops containers without deleting the volume. Do not publish the port externally. The [GitHub Actions check](https://github.com/sreegiri-x/SentinelOps/actions/runs/50794612528) verified startup and incident persistence across container recreation.
 
 ## Native setup (recommended for development)
 
@@ -66,12 +66,12 @@ Examples are in `samples/`. This is intentionally not a complete parser for ever
 Default knowledge mode is lexical retrieval over six curated passages with source IDs and exact excerpts; no model downloads. On native host only, after installing Ollama and pulling a model you choose, optionally run:
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen2.5:0.5b
 # Ensure Ollama is listening on loopback (ollama serve if needed).
-SENTINELOPS_OLLAMA=1 SENTINELOPS_OLLAMA_MODEL=qwen2.5:3b python -m uvicorn sentinelops.api:app --host 127.0.0.1 --port 8000
+SENTINELOPS_OLLAMA=1 SENTINELOPS_OLLAMA_MODEL=qwen2.5:0.5b python -m uvicorn sentinelops.api:app --host 127.0.0.1 --port 8000
 ```
 
-The model selects exact source sentences; output is checked against the retrieved passages and rejected if invented. No logs or incident data are sent automatically; only the question and retrieved knowledge. No embedding model is required or implemented. This is deliberately extractive, not a general-purpose chatbot. Real inference is untested. On your 16 GB laptop start with a small quantized model; RAM usage and latency have not been benchmarked. Compose leaves Ollama off; container loopback is not host loopback.
+The model returns sentence numbers. The API validates the indices and assembles citations from the original passages. No logs or incident data are sent automatically; only the question and retrieved knowledge. No embedding model is required or implemented. This is deliberately extractive, not a general-purpose chatbot. Run `python scripts/check_ollama.py` in another terminal with the API running. It checks exact KB-01 sentences and abstention. Retrieval-only fallback fails this live check. The example explicitly selects the tested small model. Without a model override the default is `qwen2.5:3b`. Compose leaves Ollama off; container loopback is not host loopback.
 
 Install optional MCP dependencies in the host virtualenv with `python -m pip install -r requirements-mcp.txt`. Start the API on host port 8000 (native or Compose) and configure a trusted MCP client to launch `python -m sentinelops.mcp_server` from the repository root, using the virtualenv interpreter. Tools: `list_alerts`, `list_incidents`, `get_incident`, `list_assets`. They accept bounded parameters and use only fixed local GET endpoints. No shell or file tools. Run `python scripts/check_mcp.py` against a running synthetic demo to check all four tools over stdio.
 

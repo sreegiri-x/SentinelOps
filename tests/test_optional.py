@@ -38,7 +38,7 @@ def test_mcp_queries(monkeypatch):
     with pytest.raises(ValueError): mcp_queries.alerts(status='fake')
 
 
-@pytest.mark.parametrize("case", ["exact", "invented", "wrong_source", "oversize", "offline"])
+@pytest.mark.parametrize("case", ["exact", "invented", "negative", "boolean", "missing", "empty", "too_many", "oversize", "offline"])
 def test_ollama_response_validation(monkeypatch, case):
     import httpx
 
@@ -55,9 +55,10 @@ def test_ollama_response_validation(monkeypatch, case):
             raise httpx.ConnectError("unavailable")
         if case == "oversize":
             return httpx.Response(200, content=b"x"*64001)
-        quote = {"id": "KB-99" if case == "wrong_source" else source["id"],
-                 "quote": "An invented conclusion about this case." if case == "invented" else sentence}
-        return httpx.Response(200, json={"response": json.dumps({"quotes": [quote]})})
+        selections = {"exact": [0, 0], "invented": [999], "negative": [-1],
+                      "boolean": [True], "empty": [], "too_many": [0, 1, 2, 3]}
+        output = {"indices": selections[case]} if case in selections else {"text": "invented"}
+        return httpx.Response(200, json={"response": json.dumps(output)})
 
     client = httpx.Client
     monkeypatch.setattr(httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))

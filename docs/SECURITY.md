@@ -17,4 +17,4 @@
 - Do not import secrets or real sensitive logs; no automatic redaction. No network capture, real Wazuh deployment, autonomous incident response or threat attribution.
 - Rules can miss attacks and produce false positives. Duplicate cross-source observations and host-name collisions are possible. Alerts do not prove compromise. A heuristic severity is not confidence.
 - The local KB is small, authored for this demo and not a live standards database. References identify related public resources; not every sentence is a quotation. Lexical matching may miss synonyms or retrieve unrelated content. No embedding search is implemented.
-- Browser build, Docker runtime, SDK transport, Ollama inference, dependency vulnerability scan, and fresh installation remain unverified. Review current dependencies and scan before publishing. No claim of enterprise readiness.
+- See [verification results](../STATUS.md) for tested versions and runtime coverage. Review current dependencies and scan before publishing. No claim of enterprise readiness.
