@@ -44,3 +44,40 @@ def test_malformed_wazuh(client):
     r=client.post('/api/import',json={'format':'wazuh','content':'[{"rule": [], "agent": {}}]'})
     assert r.status_code==422
     assert client.get('/api/dashboard').json()['counts']['events']==0
+
+
+def test_triage_survives_restart_and_reimport(tmp_path):
+    db = tmp_path / "restart.db"
+    with TestClient(create_app(db, static=False)) as c:
+        c.post("/api/demo", json={}).raise_for_status()
+        alerts = c.get("/api/alerts").json()["items"]
+        burst = next(row for row in alerts if row["rule"] == "SSH_FAILURE_BURST")
+        path = "/api/incidents/" + burst["id"]
+        original = c.get(path).json()["events"]
+        assert len(original) == 5
+        c.patch(path, json={"status": "investigating", "note": " Review logins "}).raise_for_status()
+        assert c.patch(path, json={"status": "resolved", "note": "x"*1001}).status_code == 422
+
+    with TestClient(create_app(db, static=False)) as c:
+        assert c.post("/api/demo", json={}).json()["duplicates"] == 12
+        report = c.get(path + "/report").json()
+        assert report["events"] == original
+        assert report["alert"]["status"] == report["incident"]["status"] == "investigating"
+        assert [n["text"] for n in report["incident"]["notes"]] == ["Review logins"]
+        for status in ("resolved", "open", "dismissed"):
+            detail = c.patch(path, json={"status": status}).json()
+            assert detail["incident"]["notes"] == report["incident"]["notes"]
+            assert detail["alert"]["status"] == detail["incident"]["status"] == status
+            expected = 4 if status == "open" else 3
+            assert c.get("/api/dashboard").json()["counts"]["open_alerts"] == expected
+
+
+def test_priority_queue_tracks_triage(client):
+    assert client.get("/api/dashboard").json()["queue"] == []
+    client.post("/api/demo", json={}).raise_for_status()
+    queue = client.get("/api/dashboard").json()["queue"]
+    assert len(queue) == 4
+    assert [a["score"] for a in queue] == sorted((a["score"] for a in queue), reverse=True)
+    path = "/api/incidents/" + queue[0]["id"]
+    client.patch(path, json={"status": "resolved"}).raise_for_status()
+    assert client.get("/api/dashboard").json()["queue"] == queue[1:]

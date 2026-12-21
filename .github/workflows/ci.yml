@@ -16,14 +16,56 @@ jobs:
         with:
           node-version: '22'
       - working-directory: frontend
-        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+        run: npm ci --ignore-scripts
       - working-directory: frontend
         run: npm run build
       - run: python -m pip install -r requirements-mcp.txt
       - run: python -c 'from sentinelops.mcp_server import server'
       - run: docker compose config -q
       - run: docker compose up --build -d --wait
-      - run: curl --fail http://127.0.0.1:8000/ && curl --fail -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8000/api/demo
+      - run: python scripts/check_persistence.py seed
+      - run: docker compose up -d --force-recreate --wait
+      - run: python scripts/check_persistence.py verify
       - run: python scripts/check_mcp.py
+      - name: Check role enforcement and read-only Wazuh mount
+        run: |
+          export SENTINELOPS_REQUIRE_AUTH=1
+          export SENTINELOPS_ADMIN_TOKEN="$(openssl rand -hex 32)"
+          export SENTINELOPS_VIEWER_TOKEN="$(openssl rand -hex 32)"
+          export WAZUH_ALERTS_DIR="$RUNNER_TEMP/wazuh"
+          mkdir -p "$WAZUH_ALERTS_DIR"
+          jq -c '.[] | .agent.name = "ci-feed"' samples/wazuh.json > "$WAZUH_ALERTS_DIR/alerts.json"
+          chmod 755 "$WAZUH_ALERTS_DIR"
+          chmod 644 "$WAZUH_ALERTS_DIR/alerts.json"
+          docker compose -f compose.yaml -f compose.wazuh.yaml up -d --wait
+          python scripts/check_connector.py
+          python scripts/check_mcp.py
+      - working-directory: frontend
+        run: npm audit
+      - run: |
+          python -m pip check
+          python -m pip freeze > "$RUNNER_TEMP/installed.txt"
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install pip-audit
+          "$RUNNER_TEMP/audit/bin/pip-audit" --disable-pip --no-deps -r "$RUNNER_TEMP/installed.txt"
       - if: always()
         run: docker compose down
+
+  release-v1:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release SentinelOps v1.0.0')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish and verify v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release create v1.0.0 --target "$GITHUB_SHA" --title "SentinelOps v1.0.0" --notes "Local SOC lab with a ranked alert queue, ATT&CK timelines, PDF reports, a supported subset of Sigma, Wazuh file ingestion, role tokens, optional Ollama retrieval and read-only MCP. Start with Docker Compose and the synthetic demo. Keep the service on loopback. See docs/OPERATIONS.md for configuration and limitations."
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh release view v1.0.0 --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false

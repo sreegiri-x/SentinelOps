@@ -1,0 +1,11 @@
+services:
+  sentinelops:
+    volumes:
+      - type: bind
+        source: ${WAZUH_ALERTS_DIR:?Set WAZUH_ALERTS_DIR to the manager alerts directory}
+        target: /var/log/wazuh
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      SENTINELOPS_WAZUH_LOG: /var/log/wazuh/alerts.json

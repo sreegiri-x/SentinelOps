@@ -1,67 +1,32 @@
-# SentinelOps implementation status
+# SentinelOps verification · 21 December 2026
 
-## Milestones
+The private GitHub main branch at `469b18f` contained the implementation, Vite 6.4.6 lockfile and local verification notes. This review used isolated synthetic data.
 
-| Milestone | Status | Actual verification |
-|---|---|---|
-| 1. Ingestion, database, rules | Implemented and tested | 9 tests passed (0.88s) at initial milestone |
-| 2. REST API and frontend | API tested; UI source implemented, build blocked | 11 Python tests passed (1.36s); frontend dependency installation failed |
-| 3. Knowledge and MCP | Retrieval tested; optional integrations implemented, runtime unverified | 15 Python tests passed (1.18s), including fallback and MCP query validation; not SDK transport |
-| 4. Security, packaging, docs | Implemented; partial verification | 20 Python tests passed (2.09s); compileall and native HTTP smoke passed; Docker/CI/browser unverified |
+## Results
 
-## Actual observations
+- Python 3.12 in a virtual environment passed the original 20 tests before upgrades and all 30 after changes. Starlette warns about its legacy httpx test client adapter.
+- Chromium loaded the production build, imported 12 events, opened an alert, saved an investigating status and note, and displayed KB-01 for SSH failures. No page errors occurred in this flow.
+- The native API retained status, note and five SSH evidence records in the JSON report after stopping and restarting Uvicorn. Tests also cover duplicate ingestion, validation and reopening.
+- Local retrieval returned cited guidance and declined unrelated questions. Simulated Ollama responses exercised duplicate indices, invalid selections, missing fields, excessive size and connection failure.
+- The real MCP stdio client discovered four read-only tools and read structured pages and incident evidence. Invalid IDs and excessive page sizes returned errors.
+- pip-audit flagged AnyIO, certifi, MCP, pytest and Starlette in the original resolved environment. After updating pins and FastAPI, pip check passed and pip-audit reported no known vulnerabilities across 38 frozen packages. Both full and production npm audits reported zero. Recheck after dependency changes.
+- TypeScript and Vite built from npm ci with lifecycle scripts disabled. Compose and workflow YAML parsed locally.
+- [GitHub Actions](https://github.com/sreegiri-x/SentinelOps/actions/runs/50794612528) built and started the Docker service at c81446f, seeded a synthetic incident, recreated the container and verified the investigating status, note and five evidence records. MCP and audits also passed.
+- Native Ollama 0.40.25 with qwen2.5:0.5b on CPU returned three verified KB-01 sentences. The unrelated question received insufficient evidence. The previous free-text request timed out at 30 seconds. With constrained sentence selection the observed generation request took 8.69 seconds in one run.
 
-- Python 3.13.5, Node 22.16.0, npm 10.9.2.
-- Native Uvicorn smoke test on loopback with a fresh temporary database: demo import returned 12 inserted, 0 duplicates, 4 alerts; dashboard returned 12 events, 4 alerts, 3 assets, 4 incidents and 4 open alerts. Knowledge mode was `retrieval-only (no LLM)`. Temporary test data was not packaged.
-- Global TypeScript `transpileModule` reported zero syntax diagnostics for main.tsx, api.ts and vite.config.ts. This is not full TypeScript type checking.
-- `npm install --package-lock-only` failed with `EAI_AGAIN registry.npmjs.org`. `npm run build` failed with TS2307 (React and React DOM missing) and consequent JSX diagnostics. No successful browser build or screenshots. No generated frontend lockfile; direct dependencies pinned only.
-- MCP SDK not installed; package registry unavailable. SDK version pinned; no resolved optional lock. `scripts/check_mcp.py` is provided, not executed. Ollama and Docker executables absent; no model inference or Compose build. CI workflow written but not run. Dependency scan/fresh environment install not done. Global `pip check` reported unrelated preinstalled moviepy/Pillow incompatibility; use a clean virtualenv.
-- Public GitHub README and entrypoints reviewed, plus auditor JSON exporter schema. Auditor MIT, packet sniffer no visible license. No existing source copied. No repository push, deployment or commits performed.
+## Scope
 
-## Decisions and limitations
+Compose runs with Ollama disabled. Live inference was tested separately on loopback. Citation checks guarantee source membership only. Analysts must judge relevance. The browser check covered the flow above only.
 
-- Keep one alert per incident and one burst alert per asset/IP/five-minute endpoint bucket; late arrivals never rewrite existing evidence/triage. No cross-source identity reconciliation.
-- Explicit UTC year for syslog; explicit asset/time for auditor exports. Only documented log subsets, batch imports, and bounded local storage.
-- Use deterministic lexical retrieval and optional verified extractive Ollama inference rather than embedding search or free-form generated claims. No embeddings implemented.
-- No authentication, production deployment, retention automation, privileged capture, or external APIs. No metrics, screenshots, authorship, license, or history fabricated. Review SECURITY.md and troubleshooting acceptance checklist before publishing.
+Keep the service on loopback. Optional role tokens are available. There is no automated retention or production deployment. One alert maps to one incident. Late arrivals preserve analyst decisions. See [security limitations](docs/SECURITY.md).
 
-## Remaining verification
+## Investigation features
 
-Install dependencies in a fresh environment, generate real frontend lockfile, run complete frontend build and browser acceptance checks, Docker health/persistence, MCP stdio script, optional Ollama, dependency audit and GitHub Actions. Verify compatibility with an authorized actual auditor report. No further scope change or remote action performed.
-Local verification — December 21, 2026
+- 47 Python tests passed locally. Coverage includes role boundaries, invalid rules, duplicate ingestion, timeline ordering, PDF creation, feed cursor rollback, rotation and vector fallback.
+- Chromium exercised admin and viewer sessions, a custom rule, timeline filtering, triage, report download and sign-out at 390 px width. The resolved PDF contained the status transition and T1110. Viewer MCP reads succeeded.
+- Live all-minilm returned a 0.7676 cosine score for KB-01 on the SSH question. Qwen returned cited sentences. The unrelated question received insufficient evidence.
+- Wazuh checks used synthetic manager-format JSON lines. No live customer or production manager was connected. See [operations](docs/OPERATIONS.md) for the supported Sigma subset and role setup.
 
-OS: EndeavourOS (Arch Linux)
+## v1.0.0 dashboard
 
-Python: 3.14.10
-
-Node.js: 26.15.0
-
-Backend tests: 20/20 passed in 0.74 seconds.
-
-Frontend TypeScript compilation and production build passed.
-
-Native application startup verified.
-
-Synthetic demo: 12 events, 4 alerts, 3 assets, 4 incidents.
-
-Updated Vite from 6.4.1 to 6.4.6 to remediate reported security vulnerabilities.
-
-Full and production npm audits report zero vulnerabilities.
-
-Frontend package-lock.json generated.
-
-Post-remediation production build passed in 763 ms.
-
-Pending verification
-
-Alert triage and incident persistence.
-
-Python dependency security audit.
-
-RAG, Ollama and MCP runtime verification.
-
-Docker Compose startup.
-
-esbuild installation-script warning review.
-
-Final documentation and screenshots.
+48 Python tests passed locally, including a queue regression test for score ordering and resolution. Chromium captured the overview and incident screenshots from a running build with expanded synthetic data. The role-based browser flow and mobile sign-out passed. The overview shows the five highest-ranked active alerts and 14 UTC days ending on the most recent event date.

@@ -56,3 +56,32 @@ def database(path=None):
 
 def record(obj):
     return {c.name: getattr(obj, c.name) for c in obj.__table__.columns}
+
+
+class Activity(Base):
+    __tablename__ = 'activity'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[str] = mapped_column(ForeignKey('incidents.id'), index=True)
+    timestamp: Mapped[str]
+    actor: Mapped[str]
+    change: Mapped[str]
+
+
+class SigmaRule(Base):
+    __tablename__ = 'sigma_rules'
+    key: Mapped[str] = mapped_column(primary_key=True)
+    spec: Mapped[dict] = mapped_column(JSON)
+    enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class Techniques(Base):
+    __tablename__ = 'event_techniques'
+    event_id: Mapped[str] = mapped_column(ForeignKey('events.id'), primary_key=True)
+    ids: Mapped[list] = mapped_column(JSON)
+
+
+class FeedPosition(Base):
+    __tablename__ = 'feed_position'
+    name: Mapped[str] = mapped_column(primary_key=True)
+    identity: Mapped[str]
+    offset: Mapped[int]

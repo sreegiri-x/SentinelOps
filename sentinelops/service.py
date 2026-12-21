@@ -1,12 +1,13 @@
 from sqlalchemy import select, func, text
-from .models import Asset, Event, Alert, Incident
+from .models import Asset, Event, Techniques
 from .detection import detect
 
 MAX_EVENTS = 20_000
 
 
-def ingest(session, events):
-    session.execute(text('BEGIN IMMEDIATE'))
+def ingest(session, events, locked=False):
+    if not locked:
+        session.execute(text('BEGIN IMMEDIATE'))
     count = session.scalar(select(func.count()).select_from(Event))
     added = []
     duplicates = 0
@@ -26,6 +27,8 @@ def ingest(session, events):
         row = Event(id=value.fingerprint, **value.model_dump(exclude={'timestamp'}), timestamp=value.stamp)
         session.add(row)
         session.flush()
+        if value.techniques:
+            session.add(Techniques(event_id=row.id, ids=value.techniques))
         added.append(row)
     alerts = detect(session, added)
     session.commit()

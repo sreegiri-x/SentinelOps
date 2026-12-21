@@ -23,3 +23,19 @@ SentinelOps is a local single-operator defensive lab. It converts four input for
 - What would you improve next? Authentic frontend lockfile, fresh CI, browser and SDK integration tests, richer parser coverage, secure auth if deployment is needed, retention policy and measured performance. Add cross-source identity only with evidence about collector semantics.
 
 Do not claim personal authorship of implementation you have not reviewed. Study each component, run the tests and make your own reasoned improvements before presenting it.
+
+## Resume bullets
+
+- Built a local SOC application with FastAPI, SQLite, React and TypeScript to normalize four log formats, correlate authentication failures and prioritize alerts for investigation.
+- Implemented role-based access, a restricted Sigma rule engine, MITRE ATT&CK mapping, interactive incident timelines and PDF evidence reports.
+- Integrated local vector retrieval and citation validation with Ollama, exposed four read-only MCP tools and verified the application with 48 Python tests and Docker CI.
+
+## Interview walkthrough
+
+**Why use a sliding window?** Five failures can straddle a fixed clock boundary. I order events by timestamp, group by asset and source IP, and move the left edge forward as events expire. Five failures in an inclusive five-minute window trigger review. The threshold is a heuristic.
+
+**How do you handle a crash during Wazuh ingestion?** The cursor and new records commit together. If a batch fails, the next sync retries from the previous position. Fingerprints suppress exact repeats. Rotation can still lose unread lines. I tested this with synthetic files.
+
+**How do you prevent fabricated citations?** The model can choose only sentence indices. The backend validates them and reconstructs text from the selected sources. This protects citation fidelity. Analysts still need to verify relevance.
+
+**What would you change for production?** Replace shared role tokens with individual identities, enforce retention limits, protect audit history, benchmark concurrent ingestion and validate the connector against an authorized live deployment.
