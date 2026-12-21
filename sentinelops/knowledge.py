@@ -61,12 +61,20 @@ def ollama_extract(question, sources):
 
 def answer(question):
     sources=retrieve(question)
+    retrieval = "lexical"
+    if os.getenv("SENTINELOPS_VECTORS") == "1":
+        from .vectors import rank
+        try:
+            sources = rank(question, json.loads(KB.read_text()), sources)
+            retrieval = "hybrid · all-minilm"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+            retrieval = "lexical · embeddings unavailable"
     if not sources:
-        return {'mode':'insufficient evidence','answer':'Insufficient evidence in the curated local knowledge base to answer this question. Review authorized evidence or consult a trusted reference.','sources':[]}
+        return {'retrieval':retrieval,'mode':'insufficient evidence','answer':'Insufficient evidence in the curated local knowledge base to answer this question. Review authorized evidence or consult a trusted reference.','sources':[]}
     mode='retrieval-only (no LLM)'
     if os.getenv('SENTINELOPS_OLLAMA','0')=='1':
         try:
-            return ollama_extract(question,sources)
+            return {**ollama_extract(question,sources), "retrieval": retrieval}
         except (httpx.HTTPError,ValueError,KeyError,TypeError,RecursionError):
             mode='retrieval-only (Ollama unavailable or output rejected)'
-    return {'mode':mode,'answer':'Related guidance (not a case-specific conclusion):\n\n'+'\n\n'.join(f"[{d['id']}] {d['text']}" for d in sources),'sources':sources}
+    return {'retrieval':retrieval,'mode':mode,'answer':'Related guidance (not a case-specific conclusion):\n\n'+'\n\n'.join(f"[{d['id']}] {d['text']}" for d in sources),'sources':sources}

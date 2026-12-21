@@ -12,7 +12,10 @@ flowchart LR
     D <--> DB
     API --> Q[Bounded reads / triage]
     Q <--> DB
-    API --> R[Lexical retrieval]
+    API --> R[Hybrid retrieval]
+    W[Wazuh log] --> N
+    D --> G[Sigma selections]
+    Q --> P[Timeline and reports]
     KB[Curated local passages] --> R
     R -. optional exact excerpt selection .-> L[Loopback Ollama]
     C[Trusted MCP client] --> M[Stdio MCP adapter]

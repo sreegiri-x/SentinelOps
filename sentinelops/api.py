@@ -2,6 +2,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal, Annotated
 import json
+import os
+from .models import SigmaRule, Activity
+from .access import roles, authorize
+from .reports import enrich
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Query, Request, Depends
 from fastapi.responses import JSONResponse, Response
@@ -19,6 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 Status = Literal['open', 'investigating', 'resolved', 'dismissed']
 ID = Annotated[str, Field(pattern=r'^[a-f0-9]{64}$')]
 
+class RuleInput(Strict):
+    yaml: str = Field(min_length=1, max_length=8192)
+
+
+class Toggle(Strict):
+    enabled: bool = Field(strict=True)
+
+
 class Question(Strict):
     question: str = Field(min_length=1, max_length=500)
 
@@ -30,12 +42,13 @@ class Triage(Strict):
 def create_app(path=None, static=True):
     @asynccontextmanager
     async def lifespan(app):
+        app.state.roles = roles()
         engine, factory = database(path)
         app.state.factory = factory
         yield
         engine.dispose()
 
-    app = FastAPI(title='SentinelOps', version='0.1.0', lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(dependencies=[Depends(authorize)], title='SentinelOps', version='0.1.0', lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
@@ -120,21 +133,28 @@ def create_app(path=None, static=True):
         i=s.get(Incident,aid)
         if not i: raise HTTPException(404,'Incident not found')
         a=s.get(Alert,aid)
-        return {'incident':record(i),'alert':record(a),'events':[record(e) for e in s.scalars(select(Event).where(Event.id.in_(a.evidence)).order_by(Event.timestamp,Event.id))]}
+        return enrich(s, {'incident':record(i),'alert':record(a),'events':[record(e) for e in s.scalars(select(Event).where(Event.id.in_(a.evidence)).order_by(Event.timestamp,Event.id))]})
 
     @app.get('/api/incidents/{aid}')
     def incident(aid: ID, s: DB): return detail(s,aid)
 
     @app.patch('/api/incidents/{aid}')
-    def triage(aid: ID, payload: Triage, s: DB):
+    def triage(request: Request, aid: ID, payload: Triage, s: DB):
         s.execute(text('BEGIN IMMEDIATE'))
         i=s.get(Incident,aid)
         if not i: raise HTTPException(404,'Incident not found')
         a=s.get(Alert,aid)
+        now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        actor = request.state.actor
+        if i.status != payload.status:
+            if s.scalar(select(func.count()).select_from(Activity).where(Activity.incident_id == aid)) >= 500:
+                raise HTTPException(409, "Activity capacity reached")
+            s.add(Activity(incident_id=aid, actor=actor, timestamp=now,
+                           change=f"{i.status} -> {payload.status}"))
         i.status=a.status=payload.status
         if payload.note.strip():
             if len(i.notes)>=100: raise HTTPException(409,'Note capacity reached')
-            i.notes=[*i.notes,{'timestamp':datetime.now(timezone.utc).isoformat(),'text':payload.note.strip()}]
+            i.notes=[*i.notes,{'timestamp':now,'actor':actor,'text':payload.note.strip()}]
         s.commit()
         return detail(s,aid)
 
@@ -146,6 +166,53 @@ def create_app(path=None, static=True):
     def knowledge(payload: Question):
         from .knowledge import answer
         return answer(payload.question)
+
+    @app.get("/api/me")
+    def me(request: Request):
+        return {"role": request.state.actor, "wazuh": bool(os.getenv("SENTINELOPS_WAZUH_LOG"))}
+
+    @app.post("/api/wazuh/sync")
+    def sync_wazuh(s: DB):
+        from .feed import sync
+        try:
+            return sync(s)
+        except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            s.rollback()
+            raise HTTPException(422, "Check the configured Wazuh log, record format and capacity")
+        except OperationalError:
+            s.rollback()
+            raise HTTPException(503, "Database busy")
+
+    @app.get("/api/rules")
+    def rules(s: DB):
+        return [record(r) for r in s.scalars(select(SigmaRule).order_by(SigmaRule.key))]
+
+    @app.post("/api/rules")
+    def add_rule(payload: RuleInput, s: DB):
+        from .sigma import parse, install
+        import yaml
+        try:
+            spec = parse(payload.yaml)
+            s.execute(text("BEGIN IMMEDIATE"))
+            return {"key": install(s, spec)}
+        except (ValueError, TypeError, KeyError, RecursionError, OverflowError, yaml.YAMLError):
+            s.rollback()
+            raise HTTPException(422, "Invalid or unsupported Sigma rule, or rule capacity reached")
+
+    @app.patch("/api/rules/{key}")
+    def toggle_rule(key: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")], payload: Toggle, s: DB):
+        rule = s.get(SigmaRule, key)
+        if not rule:
+            raise HTTPException(404, "Unknown rule")
+        rule.enabled = payload.enabled
+        s.commit()
+        return record(rule)
+
+    @app.get("/api/incidents/{aid}/report.pdf")
+    def report_pdf(aid: ID, s: DB):
+        from .reports import pdf
+        return Response(pdf(detail(s, aid)), media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="incident-{aid[:12]}.pdf"'})
 
     if static and (ROOT/'frontend/dist/index.html').is_file():
         app.mount('/', StaticFiles(directory=ROOT/'frontend/dist',html=True),name='frontend')

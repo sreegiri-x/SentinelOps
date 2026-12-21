@@ -25,6 +25,9 @@ def main():
         assert report["incident"]["status"] == report["alert"]["status"] == "investigating"
         assert [n["text"] for n in report["incident"]["notes"]] == [note]
         assert len(report["events"]) == 5
+        assert report["techniques"][0]["id"] == "T1110"
+        assert report["timeline"][-1]["text"] == note
+        assert client.get(path + "/report.pdf").content.startswith(b"%PDF")
         print(f"Persistence check passed ({phase})")
 
 

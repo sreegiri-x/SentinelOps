@@ -1,4 +1,5 @@
 """Bounded, read-only API queries; no arbitrary URL or filesystem parameter."""
+import os
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 import httpx
@@ -16,7 +17,9 @@ class IncidentQuery(BaseModel):
 
 
 def _get(path, params=None):
-    with httpx.Client(base_url='http://127.0.0.1:8000',timeout=5,trust_env=False,follow_redirects=False) as client:
+    key = os.getenv('SENTINELOPS_VIEWER_TOKEN')
+    headers = {'Authorization': 'Bearer ' + key} if key else {}
+    with httpx.Client(headers=headers, base_url='http://127.0.0.1:8000',timeout=5,trust_env=False,follow_redirects=False) as client:
         with client.stream('GET',path,params=params) as r:
             r.raise_for_status()
             data=bytearray()

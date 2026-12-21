@@ -18,6 +18,7 @@ class Strict(BaseModel):
 class Normalized(Strict):
     timestamp: datetime
     asset: Short
+    techniques: list[str] = Field(default_factory=list, exclude=True, max_length=16)
     source: Literal['linux_auth', 'json', 'wazuh', 'auditor'] = 'json'
     kind: Kind
     ip: str | None = Field(default=None, max_length=45)
@@ -114,7 +115,7 @@ def normalize(req: ImportRequest):
             for item in data:
                 if req.format == 'json':
                     e = Normalized.model_validate(item)
-                    if e.source != 'json':
+                    if e.source != 'json' or e.techniques:
                         raise ValueError('structured JSON source must be json')
                 else:
                     if not isinstance(item, dict):
@@ -129,7 +130,13 @@ def normalize(req: ImportRequest):
                     if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
                         raise ValueError('invalid Wazuh groups')
                     kind = 'auth_failure' if 'authentication_failed' in groups else 'auth_success' if 'authentication_success' in groups else 'security_event'
-                    e = Normalized(timestamp=item['timestamp'], asset=agent['name'], source='wazuh', kind=kind, ip=info.get('srcip'), user=info.get('srcuser'), message=rule['description'], severity=round(level*100/15))
+                    mitre = rule.get("mitre", {})
+                    ids = mitre.get("id", []) if isinstance(mitre, dict) else []
+                    if not isinstance(ids, list):
+                        raise ValueError("Invalid Wazuh techniques")
+                    from .sigma import TECHNIQUE
+                    ids = [t for t in ids if isinstance(t, str) and TECHNIQUE.fullmatch(t)]
+                    e = Normalized(techniques=ids, timestamp=item['timestamp'], asset=agent['name'], source='wazuh', kind=kind, ip=info.get('srcip'), user=info.get('srcuser'), message=rule['description'], severity=round(level*100/15))
                 output.append(e)
     if not output:
         raise ValueError('no supported events')

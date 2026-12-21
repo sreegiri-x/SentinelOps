@@ -18,4 +18,11 @@ The private GitHub main branch at `469b18f` contained the implementation, Vite 6
 
 Compose runs with Ollama disabled. Live inference was tested separately on loopback. Citation checks guarantee source membership only. Analysts must judge relevance. The browser check covered the flow above only.
 
-Keep the service on loopback. There is no authentication, automated retention or production deployment. One alert maps to one incident. Late arrivals preserve analyst decisions. See [security limitations](docs/SECURITY.md).
+Keep the service on loopback. Optional role tokens are available. There is no automated retention or production deployment. One alert maps to one incident. Late arrivals preserve analyst decisions. See [security limitations](docs/SECURITY.md).
+
+## Investigation features
+
+- 47 Python tests passed locally. Coverage includes role boundaries, invalid rules, duplicate ingestion, timeline ordering, PDF creation, feed cursor rollback, rotation and vector fallback.
+- Chromium exercised admin and viewer sessions, a custom rule, timeline filtering, triage, report download and sign-out at 390 px width. The resolved PDF contained the status transition and T1110. Viewer MCP reads succeeded.
+- Live all-minilm returned a 0.7676 cosine score for KB-01 on the SSH question. Qwen returned cited sentences. The unrelated question received insufficient evidence.
+- Wazuh checks used synthetic manager-format JSON lines. No live customer or production manager was connected. See [operations](docs/OPERATIONS.md) for the supported Sigma subset and role setup.

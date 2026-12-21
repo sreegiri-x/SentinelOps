@@ -2,7 +2,9 @@
 
 Local-first security operations intelligence platform for authorized lab data. A modular Python/FastAPI service with SQLite persistence, a React/TypeScript operator console, explainable detections, local knowledge retrieval, and an optional read-only MCP adapter.
 
-See [verification results and remaining checks](STATUS.md). Use synthetic or authorized data on a single-operator machine. The API has no authentication and must stay on loopback.
+See [verification results and remaining checks](STATUS.md). Use synthetic or authorized data on a single-operator machine. Keep the API on loopback. Role tokens are optional and disabled by default.
+
+[Investigation and setup guide](docs/OPERATIONS.md) covers the ATT&CK timeline, PDF exports, role permissions, Wazuh log sync, supported Sigma rules and vector retrieval.
 
 ## Quick start (Docker Compose)
 
@@ -36,7 +38,7 @@ The frontend uses the committed lockfile. The production build works with instal
 
 ## Demo walkthrough
 
-1. Import the built-in synthetic fixture set (or POST `/api/demo`). An empty database receives 12 events from three lab assets and produces four alerts/incidents, as checked by automated tests.
+1. Import the built-in synthetic fixture set (or POST `/api/demo`). An empty database with no custom rules receives 12 events from three lab assets and produces four alerts/incidents, as checked by automated tests.
 2. Overview displays event counts by UTC day/type and alert status. Search Events for `lab-web` or `192.0.2.44`.
 3. Inspect an alert for five SSH failures in five minutes. Review evidence, change status to investigating, and add a note. Export incident JSON.
 4. Inspect the Assets view. Ask Knowledge “How do I investigate SSH failures?” and check the source excerpts. Try an unrelated question to see insufficient evidence.

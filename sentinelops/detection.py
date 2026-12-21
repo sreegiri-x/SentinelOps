@@ -19,8 +19,15 @@ def create_alert(session, rule, event, score, explanation, evidence, key):
 
 def detect(session, inserted):
     created = 0
+    from .models import SigmaRule
+    from .sigma import matches
+    rules = session.scalars(select(SigmaRule).where(SigmaRule.enabled)).all()
     groups = set()
     for event in sorted(inserted, key=lambda e: (e.timestamp, e.id)):
+        for rule in rules:
+            if matches(event, rule.spec):
+                created += create_alert(session, "SIGMA_" + rule.key, event, rule.spec["score"],
+                                        rule.spec["title"], [event.id], event.id)
         if event.severity >= 70:
             created += create_alert(session, 'HIGH_SOURCE_SEVERITY', event, event.severity, f'Source severity {event.severity}/100 meets threshold 70; verify source context.', [event.id], event.id)
         if event.kind == 'auth_failure' and event.ip:

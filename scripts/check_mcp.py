@@ -1,12 +1,13 @@
 """Manual/CI SDK transport smoke check against a running synthetic-only API."""
 import asyncio
 import sys
+import os
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
 async def main():
-    server = StdioServerParameters(command=sys.executable, args=['-m', 'sentinelops.mcp_server'])
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'sentinelops.mcp_server'], env={'SENTINELOPS_VIEWER_TOKEN': os.getenv('SENTINELOPS_VIEWER_TOKEN', '')})
     async with stdio_client(server) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()

@@ -1,0 +1,9 @@
+title: Successful SSH sign-in for review
+logsource:
+  product: sentinelops
+detection:
+  selection:
+    kind: auth_success
+    source: linux_auth
+  condition: selection
+level: low

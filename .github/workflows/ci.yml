@@ -27,6 +27,19 @@ jobs:
       - run: docker compose up -d --force-recreate --wait
       - run: python scripts/check_persistence.py verify
       - run: python scripts/check_mcp.py
+      - name: Check role enforcement and read-only Wazuh mount
+        run: |
+          export SENTINELOPS_REQUIRE_AUTH=1
+          export SENTINELOPS_ADMIN_TOKEN="$(openssl rand -hex 32)"
+          export SENTINELOPS_VIEWER_TOKEN="$(openssl rand -hex 32)"
+          export WAZUH_ALERTS_DIR="$RUNNER_TEMP/wazuh"
+          mkdir -p "$WAZUH_ALERTS_DIR"
+          jq -c '.[] | .agent.name = "ci-feed"' samples/wazuh.json > "$WAZUH_ALERTS_DIR/alerts.json"
+          chmod 755 "$WAZUH_ALERTS_DIR"
+          chmod 644 "$WAZUH_ALERTS_DIR/alerts.json"
+          docker compose -f compose.yaml -f compose.wazuh.yaml up -d --wait
+          python scripts/check_connector.py
+          python scripts/check_mcp.py
       - working-directory: frontend
         run: npm audit
       - run: |

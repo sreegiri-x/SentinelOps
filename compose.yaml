@@ -7,6 +7,10 @@ services:
       - sentinel-data:/app/data
     environment:
       SENTINELOPS_OLLAMA: "0"
+      SENTINELOPS_REQUIRE_AUTH: ${SENTINELOPS_REQUIRE_AUTH:-0}
+      SENTINELOPS_VIEWER_TOKEN: ${SENTINELOPS_VIEWER_TOKEN:-}
+      SENTINELOPS_ANALYST_TOKEN: ${SENTINELOPS_ANALYST_TOKEN:-}
+      SENTINELOPS_ADMIN_TOKEN: ${SENTINELOPS_ADMIN_TOKEN:-}
     cap_drop:
       - ALL
     security_opt:
