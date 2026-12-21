@@ -1,25 +1,41 @@
 # Architecture
 
+## Event and incident lifecycle
+
 ```mermaid
-flowchart LR
-    O[Operator] --> UI[React console]
-    UI --> API[FastAPI REST]
-    F[Authorized text / JSON] --> API
-    API --> N[Normalize and validate]
-    N --> S[Transactional ingestion]
-    S --> D[Deterministic rules]
-    S <--> DB[(SQLite)]
-    D <--> DB
-    API --> Q[Bounded reads / triage]
-    Q <--> DB
-    API --> R[Hybrid retrieval]
-    W[Wazuh log] --> N
-    D --> G[Sigma selections]
-    Q --> P[Timeline and reports]
-    KB[Curated local passages] --> R
-    R -. optional exact excerpt selection .-> L[Loopback Ollama]
-    C[Trusted MCP client] --> M[Stdio MCP adapter]
-    M -->|Fixed GET routes| API
+flowchart TD
+    A[Import or Wazuh batch] --> B{Valid batch?}
+    B -->|No| C[Reject without advancing cursor]
+    B -->|Yes| D[Begin SQLite transaction]
+    D --> E{Known fingerprint?}
+    E -->|Yes| F[Count duplicate]
+    E -->|No| G[Persist event and asset]
+    G --> H[Evaluate thresholds and Sigma]
+    H --> I[Create linked alerts and incidents]
+    I --> J[Commit batch and cursor]
+    F --> J
+    J --> K[Rank active alerts]
+    K --> L[Review evidence and triage]
+    L --> M[Export PDF or JSON]
+```
+
+## Knowledge and trust boundaries
+
+```mermaid
+flowchart TD
+    U[Analyst question] --> R[Lexical retrieval]
+    U -. Optional .-> V[Local embeddings]
+    K[Curated passages] --> R
+    K --> V
+    V --> S[Rank up to three passages]
+    R --> S
+    S --> Q{Relevant sources?}
+    Q -->|No| A[Insufficient evidence]
+    Q -->|Yes| P[Display retrieved text]
+    Q -->|Generation enabled| O[Ollama selects sentence indices]
+    O --> T{Valid indices?}
+    T -->|Yes| C[Rebuild exact cited sentences]
+    T -->|No or timeout| P
 ```
 
 ## Boundaries and trade-offs

@@ -50,3 +50,22 @@ jobs:
           "$RUNNER_TEMP/audit/bin/pip-audit" --disable-pip --no-deps -r "$RUNNER_TEMP/installed.txt"
       - if: always()
         run: docker compose down
+
+  release-v1:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release SentinelOps v1.0.0')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish and verify v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release create v1.0.0 --target "$GITHUB_SHA" --title "SentinelOps v1.0.0" --notes "Local SOC lab with a ranked alert queue, ATT&CK timelines, PDF reports, a supported subset of Sigma, Wazuh file ingestion, role tokens, optional Ollama retrieval and read-only MCP. Start with Docker Compose and the synthetic demo. Keep the service on loopback. See docs/OPERATIONS.md for configuration and limitations."
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh release view v1.0.0 --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false

@@ -48,7 +48,7 @@ def create_app(path=None, static=True):
         yield
         engine.dispose()
 
-    app = FastAPI(dependencies=[Depends(authorize)], title='SentinelOps', version='0.1.0', lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(dependencies=[Depends(authorize)], title='SentinelOps', version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
@@ -105,7 +105,9 @@ def create_app(path=None, static=True):
     def dashboard(s: DB):
         counts = {m.__tablename__:s.scalar(select(func.count()).select_from(m)) for m in (Event, Alert, Asset, Incident)}
         counts['open_alerts']=s.scalar(select(func.count()).select_from(Alert).where(Alert.status.in_(['open','investigating'])))
-        return {'counts':counts,'by_kind':dict(s.execute(select(Event.kind,func.count()).group_by(Event.kind)).all()),'by_day':dict(s.execute(select(func.substr(Event.timestamp,1,10),func.count()).group_by(func.substr(Event.timestamp,1,10)).order_by(func.substr(Event.timestamp,1,10).desc()).limit(14)).all()),'by_status':dict(s.execute(select(Alert.status,func.count()).group_by(Alert.status)).all())}
+        queue = s.scalars(select(Alert).where(Alert.status.in_(["open", "investigating"]))
+                          .order_by(Alert.score.desc(), Alert.timestamp.desc(), Alert.id).limit(5))
+        return {'queue': [record(a) for a in queue], 'counts':counts,'by_kind':dict(s.execute(select(Event.kind,func.count()).group_by(Event.kind)).all()),'by_day':dict(s.execute(select(func.substr(Event.timestamp,1,10),func.count()).group_by(func.substr(Event.timestamp,1,10)).order_by(func.substr(Event.timestamp,1,10).desc()).limit(14)).all()),'by_status':dict(s.execute(select(Alert.status,func.count()).group_by(Alert.status)).all())}
 
     @app.get('/api/events')
     def events(s: DB, q: str=Query('',max_length=128), limit: int=Query(50,ge=1,le=100), offset: int=Query(0,ge=0,le=20000)):

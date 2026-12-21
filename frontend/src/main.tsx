@@ -137,29 +137,185 @@ function Bars({
     </section>
   );
 }
-function Overview({ revision }: { revision: number }) {
+const paths: Record<Tab, string> = {
+  Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  Alerts: "M12 3 2 20h20Z M12 9v4m0 3v.3",
+  Events: "M2 12h5l3-8 4 16 3-8h5",
+  Assets: "M3 4h18v12H3z M8 20h8m-4 0v-4",
+  Incidents: "M3 6h6l2 2h10v12H3z M3 6V4h6l2 2",
+  Knowledge: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  Rules: "M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z",
+  Import: "M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6",
+};
+function Icon({ name }: { name: Tab }) {
+  return (
+    <svg
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+const pretty = (s: string) =>
+  human(s)
+    .toLowerCase()
+    .replace(/^./, (c) => c.toUpperCase());
+function Activity({ days }: { days: Record<string, number> }) {
+  const latest = Object.keys(days).sort().pop();
+  if (!latest)
+    return (
+      <section className="panel">
+        <h2>Event volume</h2>
+        <p>Import a log or load the synthetic demo to begin.</p>
+      </section>
+    );
+  const series = Array.from({ length: 14 }, (_, i) =>
+    new Date(Date.parse(latest) - (13 - i) * 86400000)
+      .toISOString()
+      .slice(0, 10),
+  );
+  const peak = Math.max(...series.map((day) => days[day] || 0));
+  return (
+    <section className="panel">
+      <div className="spread">
+        <h2>Event volume</h2>
+        <small>14 days ending {latest} UTC</small>
+      </div>
+      <div className="hist">
+        {series.map((day, i) => (
+          <div key={day} title={day + " · " + (days[day] || 0) + " events"}>
+            <div
+              className="column"
+              style={{ height: (100 * (days[day] || 0)) / peak + "%" }}
+            >
+              <b>{days[day] || ""}</b>
+            </div>
+            <small>{i % 2 === 1 ? day.slice(5).replace("-", "/") : ""}</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+function StatusRing({ d }: { d: Dashboard }) {
+  const colors = ["#61dcca", "#8e9dff", "#68b5fc", "#748597"];
+  let offset = 0;
+  return (
+    <section className="panel">
+      <h2>Alert status</h2>
+      <div className="ringwrap">
+        <div className="ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="51" stroke="#233349" />
+            {statuses.map((s, i) => {
+              const n = ((d.by_status[s] || 0) * 100) / (d.counts.alerts || 1);
+              const start = offset;
+              offset += n;
+              return (
+                <circle
+                  key={s}
+                  cx="60"
+                  cy="60"
+                  r="51"
+                  stroke={colors[i]}
+                  pathLength="100"
+                  strokeDasharray={n + " " + (100 - n)}
+                  strokeDashoffset={-start}
+                />
+              );
+            })}
+          </svg>
+          <div>
+            <strong>{d.counts.alerts}</strong>
+            <small>Total alerts</small>
+          </div>
+        </div>
+        <div className="legend">
+          {statuses.map((s, i) => (
+            <div key={s}>
+              <i style={{ background: colors[i] }} />
+              {pretty(s)}
+              <b>{d.by_status[s] || 0}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+function Overview({
+  revision,
+  open,
+  go,
+}: {
+  revision: number;
+  open: (id: string) => void;
+  go: (tab: Tab) => void;
+}) {
+  const cards: [string, string, Tab][] = [
+    ["events", "Events", "Events"],
+    ["open_alerts", "Active alerts", "Alerts"],
+    ["assets", "Assets", "Assets"],
+    ["incidents", "Incidents", "Incidents"],
+  ];
   return (
     <Result state={useData<Dashboard>("/dashboard", revision)}>
       {(d) => (
         <>
           <div className="metrics">
-            {[
-              ["events", "Events"],
-              ["open_alerts", "Active alerts"],
-              ["assets", "Assets"],
-              ["incidents", "Incidents"],
-            ].map(([k, l]) => (
-              <section className="panel metric" key={k}>
-                <span>{l}</span>
-                <strong>{d.counts[k]}</strong>
-              </section>
+            {cards.map(([key, label, tab]) => (
+              <button
+                key={key}
+                className="panel metric"
+                onClick={() => go(tab)}
+              >
+                <span>{label}</span>
+                <strong>{d.counts[key].toLocaleString()}</strong>
+                <Icon name={tab} />
+              </button>
             ))}
           </div>
           <div className="charts">
-            <Bars title="Events by day (UTC)" data={d.by_day} />
-            <Bars title="Events by type" data={d.by_kind} />
-            <Bars title="Alert status" data={d.by_status} />
+            <Activity days={d.by_day} />
+            <StatusRing d={d} />
           </div>
+          <section className="panel queue">
+            <div className="spread">
+              <h2>Priority queue</h2>
+              <button onClick={() => go("Alerts")}>All alerts →</button>
+            </div>
+            <Table
+              headers={[
+                "Detection",
+                "Asset",
+                "Severity",
+                "Status",
+                "Detected (UTC)",
+                "Action",
+              ]}
+              rows={d.queue.map((a) => [
+                a.rule.startsWith("SIGMA_")
+                  ? a.explanation
+                  : a.rule === "SSH_FAILURE_BURST"
+                    ? "SSH failure burst"
+                    : pretty(a.rule),
+                a.asset,
+                <Score n={a.score} />,
+                <span className={"state " + a.status}>{pretty(a.status)}</span>,
+                stamp(a.timestamp).slice(0, 16),
+                <button onClick={() => open(a.id)}>Inspect</button>,
+              ])}
+            />
+          </section>
+          <Bars title="Events by type" data={d.by_kind} />
         </>
       )}
     </Result>
@@ -963,7 +1119,10 @@ function App({ signOut }: { signOut: () => void }) {
     <div className="shell">
       <aside>
         <div className="brand">
-          <span className="mark">S</span>
+          <svg width="35" height="38" viewBox="0 0 34 38" aria-hidden="true">
+            <path fill="#5adaca" d="M17 1 32 7v11Q31 30 17 37 3 30 2 18V7Z" />
+            <path fill="#0d1d2c" d="M9 10h17l-3 5H13l12 5-2 7H8l3-5h10L8 17Z" />
+          </svg>
           <div>
             SentinelOps<small>LOCAL SOC CONSOLE</small>
           </div>
@@ -980,6 +1139,7 @@ function App({ signOut }: { signOut: () => void }) {
                   setId("");
                 }}
               >
+                <Icon name={t} />
                 {t}
               </button>
             ))}
@@ -993,10 +1153,17 @@ function App({ signOut }: { signOut: () => void }) {
       <main>
         <header>
           <div>
-            <p className="eyebrow">SECURITY OPERATIONS / {tab.toUpperCase()}</p>
+            <p className="eyebrow">
+              SECURITY OPERATIONS / {id ? "INCIDENT" : tab.toUpperCase()}
+            </p>
             <h1>{id ? "Incident detail" : tab}</h1>
           </div>
-          <span className="local">Local workspace</span>
+          <div className="row">
+            <span className="local">● &nbsp;Local workspace</span>
+            {!id && tab === "Overview" && (
+              <button onClick={changed}>↻ Refresh</button>
+            )}
+          </div>
         </header>
         {id ? (
           <Incident
@@ -1006,7 +1173,7 @@ function App({ signOut }: { signOut: () => void }) {
             changed={changed}
           />
         ) : tab === "Overview" ? (
-          <Overview revision={revision} />
+          <Overview revision={revision} open={setId} go={setTab} />
         ) : tab === "Events" ? (
           <Events revision={revision} />
         ) : tab === "Alerts" || tab === "Incidents" ? (

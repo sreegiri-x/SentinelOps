@@ -70,3 +70,14 @@ def test_triage_survives_restart_and_reimport(tmp_path):
             assert detail["alert"]["status"] == detail["incident"]["status"] == status
             expected = 4 if status == "open" else 3
             assert c.get("/api/dashboard").json()["counts"]["open_alerts"] == expected
+
+
+def test_priority_queue_tracks_triage(client):
+    assert client.get("/api/dashboard").json()["queue"] == []
+    client.post("/api/demo", json={}).raise_for_status()
+    queue = client.get("/api/dashboard").json()["queue"]
+    assert len(queue) == 4
+    assert [a["score"] for a in queue] == sorted((a["score"] for a in queue), reverse=True)
+    path = "/api/incidents/" + queue[0]["id"]
+    client.patch(path, json={"status": "resolved"}).raise_for_status()
+    assert client.get("/api/dashboard").json()["queue"] == queue[1:]

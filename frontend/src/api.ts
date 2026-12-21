@@ -44,6 +44,7 @@ export type Detail = {
 };
 export type Page<T> = { total: number; items: T[] };
 export type Dashboard = {
+  queue: Alert[];
   counts: Record<string, number>;
   by_kind: Record<string, number>;
   by_day: Record<string, number>;

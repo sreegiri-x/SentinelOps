@@ -26,3 +26,7 @@ Keep the service on loopback. Optional role tokens are available. There is no au
 - Chromium exercised admin and viewer sessions, a custom rule, timeline filtering, triage, report download and sign-out at 390 px width. The resolved PDF contained the status transition and T1110. Viewer MCP reads succeeded.
 - Live all-minilm returned a 0.7676 cosine score for KB-01 on the SSH question. Qwen returned cited sentences. The unrelated question received insufficient evidence.
 - Wazuh checks used synthetic manager-format JSON lines. No live customer or production manager was connected. See [operations](docs/OPERATIONS.md) for the supported Sigma subset and role setup.
+
+## v1.0.0 dashboard
+
+48 Python tests passed locally, including a queue regression test for score ordering and resolution. Chromium captured the overview and incident screenshots from a running build with expanded synthetic data. The role-based browser flow and mobile sign-out passed. The overview shows the five highest-ranked active alerts and 14 UTC days ending on the most recent event date.
