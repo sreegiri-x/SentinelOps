@@ -36,3 +36,36 @@ def test_mcp_queries(monkeypatch):
     with pytest.raises(ValueError): mcp_queries.incident('../../etc/passwd')
     with pytest.raises(ValueError): mcp_queries.alerts(51)
     with pytest.raises(ValueError): mcp_queries.alerts(status='fake')
+
+
+@pytest.mark.parametrize("case", ["exact", "invented", "wrong_source", "oversize", "offline"])
+def test_ollama_response_validation(monkeypatch, case):
+    import httpx
+
+    monkeypatch.setenv("SENTINELOPS_OLLAMA", "1")
+    question = "SSH failures"
+    source = knowledge.retrieve(question)[0]
+    sentence = source["text"].split(". ")[0] + "."
+
+    def respond(request):
+        assert str(request.url) == "http://127.0.0.1:11434/api/generate"
+        assert request.method == "POST"
+        assert question in json.loads(request.content)["prompt"]
+        if case == "offline":
+            raise httpx.ConnectError("unavailable")
+        if case == "oversize":
+            return httpx.Response(200, content=b"x"*64001)
+        quote = {"id": "KB-99" if case == "wrong_source" else source["id"],
+                 "quote": "An invented conclusion about this case." if case == "invented" else sentence}
+        return httpx.Response(200, json={"response": json.dumps({"quotes": [quote]})})
+
+    client = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(respond), **kw))
+    result = knowledge.answer(question)
+    assert result["sources"] == [source]
+    if case == "exact":
+        assert result["answer"] == f"[{source['id']}] {sentence}"
+        assert result["mode"].startswith("ollama-assisted")
+    else:
+        assert "retrieval-only" in result["mode"]
+        assert "invented" not in result["answer"]

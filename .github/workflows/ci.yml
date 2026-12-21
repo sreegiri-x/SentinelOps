@@ -16,14 +16,24 @@ jobs:
         with:
           node-version: '22'
       - working-directory: frontend
-        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+        run: npm ci --ignore-scripts
       - working-directory: frontend
         run: npm run build
       - run: python -m pip install -r requirements-mcp.txt
       - run: python -c 'from sentinelops.mcp_server import server'
       - run: docker compose config -q
       - run: docker compose up --build -d --wait
-      - run: curl --fail http://127.0.0.1:8000/ && curl --fail -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8000/api/demo
+      - run: python scripts/check_persistence.py seed
+      - run: docker compose up -d --force-recreate --wait
+      - run: python scripts/check_persistence.py verify
       - run: python scripts/check_mcp.py
+      - working-directory: frontend
+        run: npm audit
+      - run: |
+          python -m pip check
+          python -m pip freeze > "$RUNNER_TEMP/installed.txt"
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install pip-audit
+          "$RUNNER_TEMP/audit/bin/pip-audit" --disable-pip --no-deps -r "$RUNNER_TEMP/installed.txt"
       - if: always()
         run: docker compose down

@@ -1,7 +1,5 @@
-# Core runtime and resolved transitive versions observed in Python 3.13.5.
-# No hashes; fresh environment installation was not possible in the sandbox.
-fastapi==0.128.2
-starlette==0.50.0
+fastapi==0.141.1
+starlette==1.3.1
 pydantic==2.13.5
 pydantic-core==2.46.5
 annotated-types==0.8.0
@@ -15,6 +13,6 @@ click==8.1.8
 h11==0.16.0
 httpx==0.28.1
 httpcore==1.0.9
-anyio==4.13.0
+anyio==4.14.2
 idna==3.17
-certifi==2026.5.20
+certifi==2026.10.18

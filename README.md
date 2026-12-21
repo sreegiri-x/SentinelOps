@@ -2,7 +2,7 @@
 
 Local-first security operations intelligence platform for authorized lab data. A modular Python/FastAPI service with SQLite persistence, a React/TypeScript operator console, explainable detections, local knowledge retrieval, and an optional read-only MCP adapter.
 
-**Verification status:** see [STATUS.md](STATUS.md). Python core/API tests passed in the build environment. The browser UI build, Docker startup, real Ollama inference and MCP transport require local verification. This is an educational single-operator prototype, not an enterprise SIEM or production-ready SOC.
+See [verification results and remaining checks](STATUS.md). Use synthetic or authorized data on a single-operator machine. The API has no authentication and must stay on loopback.
 
 ## Quick start (Docker, intended one-command path)
 
@@ -16,7 +16,7 @@ Visit http://127.0.0.1:8000. Open **Import → Load synthetic demo**. Data persi
 
 ## Native setup (recommended for development)
 
-Use Python 3.13 and Node 22 (the versions used for local verification).
+CI targets Python 3.13 and Node 22.
 
 ```bash
 python -m venv .venv
@@ -24,7 +24,7 @@ source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 cd frontend
-npm install
+npm ci --ignore-scripts
 npm run build
 cd ..
 python -m uvicorn sentinelops.api:app --host 127.0.0.1 --port 8000
@@ -32,7 +32,7 @@ python -m uvicorn sentinelops.api:app --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000. On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. For frontend development, run `npm run dev` in `frontend/` while the API runs on port 8000; visit the Vite URL. The development proxy keeps requests same-origin. For API-only operation, omit the frontend steps; `/api/health` and the REST API remain available. The OpenAPI schema is available at `/openapi.json`; interactive CDN-based Swagger UI is disabled to preserve the local-only CSP.
 
-**Dependency reproducibility:** Python runtime and development dependencies are pinned to versions observed in the test environment; no fresh install or hashes were verified. The frontend has exact direct dependency pins, but the registry was unavailable and no authentic `package-lock.json` could be generated. After the first successful `npm install`, retain the generated lockfile and use `npm ci` for subsequent installs. The optional MCP SDK is pinned separately; its transitive resolution is not yet locked. No paid service is needed.
+The frontend uses the committed lockfile. The production build works with install scripts disabled, including esbuild’s postinstall. Python core dependencies are pinned. The optional MCP SDK has additional transitive dependencies that can change. Run `python -m pip check` after installing the SDK.
 
 ## Demo walkthrough
 
@@ -73,7 +73,7 @@ SENTINELOPS_OLLAMA=1 SENTINELOPS_OLLAMA_MODEL=qwen2.5:3b python -m uvicorn senti
 
 The model selects exact source sentences; output is checked against the retrieved passages and rejected if invented. No logs or incident data are sent automatically; only the question and retrieved knowledge. No embedding model is required or implemented. This is deliberately extractive, not a general-purpose chatbot. Real inference is untested. On your 16 GB laptop start with a small quantized model; RAM usage and latency have not been benchmarked. Compose leaves Ollama off; container loopback is not host loopback.
 
-Install optional MCP dependencies in the host virtualenv with `python -m pip install -r requirements-mcp.txt`. Start the API on host port 8000 (native or Compose) and configure a trusted MCP client to launch `python -m sentinelops.mcp_server` from the repository root, using the virtualenv interpreter. Tools: `list_alerts`, `list_incidents`, `get_incident`, `list_assets`. They accept bounded parameters and use only fixed local GET endpoints. No shell or file tools. The SDK transport is unverified here; use the manual checklist in `docs/TROUBLESHOOTING.md`.
+Install optional MCP dependencies in the host virtualenv with `python -m pip install -r requirements-mcp.txt`. Start the API on host port 8000 (native or Compose) and configure a trusted MCP client to launch `python -m sentinelops.mcp_server` from the repository root, using the virtualenv interpreter. Tools: `list_alerts`, `list_incidents`, `get_incident`, `list_assets`. They accept bounded parameters and use only fixed local GET endpoints. No shell or file tools. Run `python scripts/check_mcp.py` against a running synthetic demo to check all four tools over stdio.
 
 ## Repository map
 

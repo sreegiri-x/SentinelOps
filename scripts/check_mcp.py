@@ -15,6 +15,15 @@ async def main():
             for name in ('list_alerts', 'list_incidents', 'list_assets'):
                 result = await session.call_tool(name, {'limit': 2})
                 assert not result.isError, name
+                page = result.structuredContent
+                assert page and 0 < len(page["items"]) <= 2, name
+                if name == "list_incidents":
+                    ident = page["items"][0]["id"]
+                    detail = await session.call_tool("get_incident", {"id": ident})
+                    assert not detail.isError and detail.structuredContent["events"]
+                    assert detail.structuredContent["incident"]["id"] == ident
+            oversized = await session.call_tool("list_alerts", {"limit": 51})
+            assert oversized.isError
             invalid = await session.call_tool('get_incident', {'id': '../not-an-id'})
             assert invalid.isError
             print('MCP stdio smoke check passed')
